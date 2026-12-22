@@ -44,6 +44,7 @@ npm run typecheck    # tsc --noEmit
 npm run lint         # eslint .
 npm test             # unit test validasi & util (node:test + tsx)
 npm run test:sql     # verifikasi migration, seed, idempotensi & RLS di PGlite
+npm run db:setup     # terapkan migration + seed ke Supabase via DATABASE_URL (tanpa copy-paste SQL)
 npm run build        # build produksi
 npm run check        # typecheck + lint + unit test + SQL test + build
 ```

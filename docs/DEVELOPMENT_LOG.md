@@ -148,6 +148,7 @@ Pengguna mengisi `.env.local` dan meminta verifikasi. Pemeriksaan awal tanpa mem
 - `GEMINI_API_KEY`: format key auth baru (bukan awalan `AIza`), tetapi berhasil diautentikasi oleh Gemini API (daftar model `200`).
 - Uji `generateContent`: `gemini-flash-latest` → `404` (tidak ada di API `v1`); `gemini-3.5-flash` → berhasil (`OK`); `gemini-3.8-flash` → berhasil (`OK`); `gemini-2.5-flash` → `404` (tidak tersedia untuk pengguna baru).
 - Tindakan: default model diubah ke `gemini-3.5-flash` di `lib/constants.ts`, `.env.example`, dan dokumentasi. Verifikasi live Supabase & aplikasi end-to-end tetap menunggu perbaikan URL Supabase.
+- Pengguna melaporkan SQL terlalu panjang untuk ditempel di SQL Editor. Ditambahkan `scripts/setup-supabase.mjs` + perintah `npm run db:setup` (dependency `pg`) untuk menjalankan migration + seed langsung via `DATABASE_URL` (Session pooler), lengkap dengan verifikasi jumlah baris & RLS. Tanpa `DATABASE_URL`, script memberi petunjuk dan keluar dengan kode 1 (sudah diuji). Eksekusi terhadap Supabase nyata menunggu `DATABASE_URL` dari pengguna.
 
 ## 8. Referensi Dokumen
 

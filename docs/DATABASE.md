@@ -220,14 +220,30 @@ Semua nama, email, dan nomor resi adalah data dummy.
 
 ## 8. Cara Menjalankan
 
-### Opsi A — Supabase SQL Editor (disarankan untuk pemula)
+### Opsi A — Otomatis via `npm run db:setup` (disarankan bila SQL terlalu panjang untuk ditempel)
+
+1. Di Supabase Dashboard, klik **Connect** → **Connection string** → pilih **Session pooler**.
+2. Salin URI dan ganti `[YOUR-PASSWORD]` dengan password database.
+3. Tambahkan ke `.env.local` (jangan di-commit):
+   ```env
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+   ```
+4. Jalankan:
+   ```bash
+   npm run db:setup
+   ```
+5. Script `scripts/setup-supabase.mjs` akan menghubungkan diri ke PostgreSQL Supabase, menjalankan migration lalu seed, dan menampilkan jumlah baris + status RLS.
+
+> Jika password mengandung karakter khusus (`@`, `#`, `:`, `/`, `?`), gunakan bentuk URL-encoded. Script tidak menampilkan atau menyimpan password ke mana pun.
+
+### Opsi B — Supabase SQL Editor (manual)
 
 1. Buka project Supabase → **SQL Editor** → **New query**.
 2. Tempel seluruh isi `supabase/migrations/20261222000000_init_smarttrack.sql`, klik **Run**.
 3. Buat query baru, tempel seluruh isi `supabase/seed.sql`, klik **Run**.
 4. Pastikan di **Table Editor** muncul 5 tabel dan data seed.
 
-### Opsi B — Supabase CLI
+### Opsi C — Supabase CLI
 
 ```bash
 supabase link --project-ref <project-ref>
@@ -238,7 +254,7 @@ supabase db push
 
 > Jika `seed.sql` dijalankan ulang, data demo di-refresh (waktu relatif diperbarui). Trigger `set_updated_at` dapat membuat `updated_at` shipment menjadi waktu seed saat update; timeline `tracking_events` tetap memakai waktu relatif yang benar.
 
-### Opsi C — Verifikasi SQL lokal tanpa Supabase (PGlite)
+### Opsi D — Verifikasi SQL lokal tanpa Supabase (PGlite)
 
 ```bash
 npm run test:sql

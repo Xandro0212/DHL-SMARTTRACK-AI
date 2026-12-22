@@ -120,15 +120,27 @@ Ambil nilai Supabase dari **Project Settings → API**. Jangan pernah commit `.e
 
 ### 3. Siapkan database Supabase
 
-Buka **Supabase Dashboard → SQL Editor**, lalu jalankan berurutan:
+**Cara otomatis (disarankan — tanpa copy-paste SQL):**
 
-1. `supabase/migrations/20261222000000_init_smarttrack.sql`
-   - Membuat 5 tabel, relasi, index, fungsi, trigger, dan RLS policy. Aman dijalankan ulang.
-2. `supabase/seed.sql`
-   - Membuat 3 akun demo, 24 shipment, 129 tracking event, dan 9 keluhan. Aman dijalankan ulang.
-   - Password akun demo di-hash dengan `pgcrypto` (skema `extensions`).
+1. Di Supabase Dashboard, klik tombol **Connect** → tab **Connection string** → pilih **Session pooler**.
+2. Salin URI, ganti `[YOUR-PASSWORD]` dengan password database yang dibuat saat membuat project.
+3. Tambahkan baris berikut ke `.env.local` (file ini di-ignore Git; jangan dibagikan):
+   ```env
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+   ```
+4. Jalankan:
+   ```bash
+   npm run db:setup
+   ```
+   Script (`scripts/setup-supabase.mjs`) terhubung langsung ke PostgreSQL Supabase, menjalankan migration + seed, lalu menampilkan jumlah data dan status RLS. Aman dijalankan ulang.
 
-Alternatif dengan Supabase CLI: `supabase db push` lalu jalankan isi `supabase/seed.sql` melalui SQL Editor / `supabase db reset`.
+**Cara manual lewat SQL Editor** (bila tidak ingin memakai `DATABASE_URL`):
+
+1. Jalankan `supabase/migrations/20261222000000_init_smarttrack.sql` — membuat 5 tabel, relasi, index, fungsi, trigger, dan RLS policy.
+2. Jalankan `supabase/seed.sql` — membuat 3 akun demo, 24 shipment, 129 tracking event, dan 9 keluhan.
+3. Keduanya idempotent dan aman dijalankan ulang; password akun demo di-hash dengan `pgcrypto` (skema `extensions`).
+
+Alternatif dengan Supabase CLI: `supabase db push` lalu jalankan isi `supabase/seed.sql` melalui SQL Editor / `db:setup`.
 
 ### 4. Atur Supabase Authentication
 
@@ -195,6 +207,7 @@ Nomor resi mengikuti format `DHL` + 9–12 digit angka. 24 nomor dummy berurutan
 | `SUPABASE_SERVICE_ROLE_KEY` | Ya untuk tracking publik, AI, seed | **Tidak** | Lookup tracking publik (disanitasi) & simpan jawaban AI |
 | `GEMINI_API_KEY` | Ya untuk chatbot | **Tidak** | Memanggil Gemini API |
 | `GEMINI_MODEL` | Tidak | Tidak | Override model (default `gemini-3.5-flash`) |
+| `DATABASE_URL` | Tidak (hanya `db:setup`) | **Tidak** | Connection string PostgreSQL untuk script setup database; berisi password DB |
 
 Validasi env ada di `lib/supabase/config.ts` (publik) dan `lib/env.ts` (rahasia server).
 
@@ -211,6 +224,7 @@ Validasi env ada di `lib/supabase/config.ts` (publik) dan `lib/env.ts` (rahasia 
 | `npm run typecheck` | TypeScript `tsc --noEmit` |
 | `npm test` | Unit test validasi & util (`tests/unit.test.ts`) |
 | `npm run test:sql` | Verifikasi migration, seed, idempotensi, dan RLS di PGlite (`tests/sql-verify.mjs`) |
+| `npm run db:setup` | Kirim migration + seed langsung ke Supabase memakai `DATABASE_URL` (tanpa copy-paste SQL) |
 | `npm run check` | typecheck + lint + unit test + SQL test + build |
 
 ---
@@ -264,6 +278,7 @@ lib/
 proxy.ts
 supabase/migrations/20261222000000_init_smarttrack.sql
 supabase/seed.sql
+scripts/setup-supabase.mjs     Setup migration + seed otomatis via DATABASE_URL
 tests/unit.test.ts             Unit test validasi & util
 tests/sql-verify.mjs           Verifikasi SQL/RLS dengan PGlite
 docs/
