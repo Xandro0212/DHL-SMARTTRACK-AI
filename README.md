@@ -154,7 +154,7 @@ Alternatif dengan Supabase CLI: `supabase db push` lalu jalankan isi `supabase/s
 ### 5. Siapkan Gemini API
 
 - Buat API key di Google AI Studio, isi `GEMINI_API_KEY`.
-- Model default: `gemini-3.5-flash`. Jika ingin model lain, set `GEMINI_MODEL`, misalnya `gemini-3.8-flash` atau model lain yang tersedia di akun Anda. Hindari `gemini-flash-latest` (alias v1beta, tidak tersedia di API `v1` default SDK) dan `gemini-2.5-flash` (sudah tidak tersedia untuk pengguna baru).
+- Model default: `gemini-3.5-flash`, dengan fallback otomatis `gemini-3.5-flash-lite` bila model utama sedang sibuk (`503/UNAVAILABLE`). Jika ingin model lain, set `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL`, misalnya `gemini-3.8-flash`. Hindari `gemini-flash-latest` (alias v1beta, tidak tersedia di API `v1` default SDK) dan `gemini-2.5-flash` (sudah tidak tersedia untuk pengguna baru).
 - Fitur chat juga membutuhkan `SUPABASE_SERVICE_ROLE_KEY` (untuk lookup resi publik & menyimpan jawaban assistant).
 
 ### 6. Jalankan aplikasi
@@ -206,7 +206,8 @@ Nomor resi mengikuti format `DHL` + 9–12 digit angka. 24 nomor dummy berurutan
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ya | Ya (by design) | Anon key untuk Supabase Auth & query dengan RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | Ya untuk tracking publik, AI, seed | **Tidak** | Lookup tracking publik (disanitasi) & simpan jawaban AI |
 | `GEMINI_API_KEY` | Ya untuk chatbot | **Tidak** | Memanggil Gemini API |
-| `GEMINI_MODEL` | Tidak | Tidak | Override model (default `gemini-3.5-flash`) |
+| `GEMINI_MODEL` | Tidak | Tidak | Override model utama (default `gemini-3.5-flash`) |
+| `GEMINI_FALLBACK_MODEL` | Tidak | Tidak | Model cadangan saat model utama sibuk (default `gemini-3.5-flash-lite`) |
 | `DATABASE_URL` | Tidak (hanya `db:setup`) | **Tidak** | Connection string PostgreSQL untuk script setup database; berisi password DB |
 
 Validasi env ada di `lib/supabase/config.ts` (publik) dan `lib/env.ts` (rahasia server).
@@ -326,21 +327,27 @@ Semua endpoint admin mengembalikan `401` bila belum login, `403` bila bukan admi
 
 ## Status Pengujian
 
-Yang **sudah diverifikasi** di lingkungan pengembangan tanpa kredensial:
+**Verifikasi otomatis & tanpa kredensial:**
 
-- `npm run typecheck` — lulus.
-- `npm run lint` — lulus (0 error, 0 warning).
-- `npm test` — 20 unit test lulus (validasi resi, auth, shipment, event, keluhan, chat, profil, util, metadata status).
-- `npm run test:sql` — **26 pemeriksaan SQL lulus** di PGlite: syntax migration & seed, 3 akun/24 shipment/129 event/9 keluhan, konsistensi status dengan event terbaru, idempotensi rerun, 5 tabel RLS aktif + 18 policy, isolasi data customer, penolakan eskalasi role, anti pemalsuan jawaban AI, penolakan hapus shipment berkeluhan, trigger profil otomatis. (Skema `auth` & `pgcrypto` distub; login GoTrue nyata tetap perlu diuji di Supabase.)
-- `npm run build` — sukses; seluruh route customer/admin terdeteksi dinamis (`ƒ`), landing page statis (`○`).
-- Smoke test HTTP produksi lokal tanpa env: `/`, `/tracking`, `/tracking?number=...`, `/login`, `/register` → `200`; halaman customer/admin mengarahkan ke `/login?error=konfigurasi`; API protected mengembalikan `503` JSON dengan pesan konfigurasi.
+- `npm run typecheck`, `npm run lint` — lulus.
+- `npm test` — 20 unit test lulus.
+- `npm run test:sql` — 26 pemeriksaan SQL/RLS lulus di PGlite (migration, seed, idempotensi, RLS, trigger, relasi).
+- `npm run build` — sukses; route customer/admin dinamis (`ƒ`), landing statis (`○`).
+- Smoke test HTTP tanpa env: halaman publik `200`; halaman protected mengarahkan ke login; API mengembalikan `503` konfigurasi.
 
-Yang **belum dapat dijalankan** karena kredensial Supabase & Gemini belum tersedia di lingkungan ini:
+**Verifikasi live dengan Supabase + Gemini (22 Desember 2026):**
 
-- Login/register/logout nyata, RLS live, CRUD shipment/event/keluhan nyata, chat Gemini nyata, ekspor CSV dengan data nyata, dan pengujian 14 skenario PRD.
-- Daftar lengkap skenario, langkah manual, dan status ada di [`docs/TESTING.md`](docs/TESTING.md) serta [`docs/AI_EVALUATION.md`](docs/AI_EVALUATION.md).
+- `npm run db:setup` berhasil mengisi Supabase: profiles 3, shipments 24, tracking_events 129, complaints 9, RLS 5/5.
+- **28/28 pengujian live lulus** pada build produksi lokal: tracking publik & penyamaran nama, login customer/admin, dashboard customer/admin, otorisasi (customer ditolak 403 dari API admin; data customer lain tidak bocor), analytics (24/11/7/4/9), ekspor CSV, create + add event + delete shipment, proteksi hapus shipment berkeluhan (409), chat Gemini (status paket valid, resi tidak ditemukan, riwayat tersimpan & terhapus).
+- Chat live memakai fallback model `gemini-3.5-flash-lite` saat `gemini-3.5-flash` sedang `503/UNAVAILABLE`.
+- Detail lengkap: [`docs/TESTING.md`](docs/TESTING.md) bagian C.2.
 
-Jangan menandai sebuah fitur "teruji live" sebelum Anda menjalankannya dengan kredensial nyata.
+**Belum diuji live / tersisa:**
+
+- 11 dari 13 skenario evaluasi AI belum dijalankan (baru AI-01 & AI-06 yang lulus live) — lihat [`docs/AI_EVALUATION.md`](docs/AI_EVALUATION.md).
+- Submit keluhan (POST) dan update keluhan admin (PATCH) via API live belum dijalankan (validasi + RLS sudah lulus di PGlite).
+- Registrasi akun dengan email baru belum diuji live (baru email duplikat yang diuji → 409).
+- Uji visual responsif di browser (375px/768px/1280px), deployment Vercel, dan CI belum dilakukan.
 
 ---
 

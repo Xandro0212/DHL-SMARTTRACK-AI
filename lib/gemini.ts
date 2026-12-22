@@ -91,68 +91,102 @@ export async function generateAssistantReply({
 ${dataContext}
 [AKHIR KONTEKS DATA PENGIRIMAN]
 
-Pertanyaan pelanggan:
+Jawab HANYA pertanyaan terakhir pelanggan di bawah ini. Riwayat percakapan hanya konteks tambahan; jangan menjawab ulang pertanyaan lama.
+
+Pertanyaan terbaru pelanggan:
 ${question}`,
       },
     ],
   });
 
-  try {
-    const ai = new GoogleGenAI({ apiKey: config.apiKey });
-    const response = await ai.models.generateContent({
-      model: config.model,
-      contents,
-      config: {
-        systemInstruction: buildSystemInstruction(),
-        temperature: 0.2,
-        topP: 0.9,
-        // Ruang cukup untuk proses internal model + jawaban yang tetap ringkas.
-        maxOutputTokens: 2048,
-      },
-    });
+  const ai = new GoogleGenAI({ apiKey: config.apiKey });
+  // Coba model utama; bila sibuk (503/UNAVAILABLE), timeout, kuota, atau model
+  // tidak tersedia, langsung fallback ke model cadangan. Setiap panggilan
+  // dibatasi 15 detik agar request tidak menggantung.
+  const candidateModels = Array.from(new Set([config.model, config.fallbackModel].filter(Boolean)));
+  let lastRaw = "";
 
-    const text = response.text?.trim();
-    if (!text) {
-      return {
-        ok: false,
-        reason: "empty",
-        message: "SmartTrack AI tidak menghasilkan jawaban. Silakan coba ajukan pertanyaan dengan cara lain.",
-      };
-    }
+  for (const model of candidateModels) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          systemInstruction: buildSystemInstruction(),
+          temperature: 0.2,
+          topP: 0.9,
+          // Ruang cukup untuk proses internal model + jawaban yang tetap ringkas.
+          maxOutputTokens: 2048,
+          abortSignal: AbortSignal.timeout(15_000),
+        },
+      });
 
-    return { ok: true, text, model: response.modelVersion ?? config.model };
-  } catch (error) {
-    const raw = error instanceof Error ? error.message : String(error);
-    console.error("Gemini generateContent error:", raw);
+      const text = response.text?.trim();
+      if (!text) {
+        lastRaw = "EMPTY_RESPONSE";
+        continue;
+      }
 
-    if (/429|resource_exhausted|quota|rate limit/i.test(raw)) {
-      return {
-        ok: false,
-        reason: "upstream",
-        message: "Batas permintaan SmartTrack AI sedang tercapai. Silakan coba lagi beberapa saat lagi.",
-      };
-    }
-    if (/401|403|api key|permission|unauthenticated|invalid_argument.*key/i.test(raw)) {
-      return {
-        ok: false,
-        reason: "upstream",
-        message:
-          "SmartTrack AI tidak dapat terhubung ke layanan Gemini. Konfigurasi API key atau model perlu diperiksa oleh admin.",
-      };
-    }
-    if (/404|not found|not supported for generatecontent/i.test(raw)) {
-      return {
-        ok: false,
-        reason: "upstream",
-        message:
-          "Model Gemini yang dikonfigurasi tidak tersedia. Periksa environment variable GEMINI_MODEL.",
-      };
-    }
+      return { ok: true, text, model: response.modelVersion ?? model };
+    } catch (error) {
+      const raw = error instanceof Error ? error.message : String(error);
+      lastRaw = raw;
+      console.error(`Gemini generateContent error (model=${model}):`, raw);
 
+      if (/401|403|api key|permission|unauthenticated|invalid_argument.*key/i.test(raw)) {
+        return {
+          ok: false,
+          reason: "upstream",
+          message:
+            "SmartTrack AI tidak dapat terhubung ke layanan Gemini. Konfigurasi API key atau model perlu diperiksa oleh admin.",
+        };
+      }
+      // Lanjut ke model cadangan.
+    }
+  }
+
+  if (lastRaw === "EMPTY_RESPONSE") {
+    return {
+      ok: false,
+      reason: "empty",
+      message: "SmartTrack AI tidak menghasilkan jawaban. Silakan coba ajukan pertanyaan dengan cara lain.",
+    };
+  }
+
+  if (/503|unavailable|high demand|overloaded|try again later/i.test(lastRaw)) {
     return {
       ok: false,
       reason: "upstream",
-      message: "SmartTrack AI sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi.",
+      message:
+        "SmartTrack AI sedang sibuk karena lonjakan permintaan. Silakan coba lagi beberapa saat lagi.",
     };
   }
+  if (/429|resource_exhausted|quota|rate limit/i.test(lastRaw)) {
+    return {
+      ok: false,
+      reason: "upstream",
+      message: "Batas permintaan SmartTrack AI sedang tercapai. Silakan coba lagi beberapa saat lagi.",
+    };
+  }
+  if (/404|not found|not supported for generatecontent/i.test(lastRaw)) {
+    return {
+      ok: false,
+      reason: "upstream",
+      message:
+        "Model Gemini yang dikonfigurasi tidak tersedia. Periksa environment variable GEMINI_MODEL.",
+    };
+  }
+  if (/abort|timed? ?out|timeout/i.test(lastRaw)) {
+    return {
+      ok: false,
+      reason: "upstream",
+      message: "SmartTrack AI tidak merespons tepat waktu. Silakan coba lagi beberapa saat lagi.",
+    };
+  }
+
+  return {
+    ok: false,
+    reason: "upstream",
+    message: "SmartTrack AI sedang mengalami gangguan. Silakan coba lagi beberapa saat lagi.",
+  };
 }

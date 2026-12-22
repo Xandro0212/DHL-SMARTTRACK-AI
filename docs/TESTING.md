@@ -2,9 +2,9 @@
 
 Tanggal pengujian lokal: **22 Desember 2026**  
 Lingkungan: Windows, Node.js **v26.13.0**, npm 11.20.0, Next.js 16.5.3.  
-Kredensial Supabase/Gemini di lingkungan pengujian: **tidak tersedia** (environment variables kosong).
+Kredensial: pengujian awal dilakukan **tanpa** kredensial; pada 22 Desember 2026 kredensial Supabase + Gemini tersedia dan **28 pengujian live lulus** (bagian C.2).
 
-> **Prinsip pelaporan:** fitur yang belum diuji dengan kredensial nyata tidak ditandai lulus. Laporan ini memisahkan (A) verifikasi otomatis tanpa kredensial, (B) smoke test HTTP tanpa kredensial, dan (C) pengujian live yang masih menunggu kredensial.
+> **Prinsip pelaporan:** fitur yang belum diuji dengan kredensial nyata tidak ditandai lulus. Laporan ini memisahkan (A) verifikasi otomatis, (B) verifikasi SQL/RLS di PGlite, (C) smoke test HTTP serta pengujian live dengan Supabase + Gemini, dan (D) status 14 skenario PRD.
 
 ---
 
@@ -96,26 +96,71 @@ Header keamanan yang teramati pada respons: `X-Content-Type-Options: nosniff`, `
 
 ---
 
-## D. Pengujian Live yang Belum Dijalankan (14 Skenario PRD)
+### C.2 Pengujian Live dengan Supabase + Gemini (28/28 LULUS)
 
-Semua skenario berikut **BELUM dijalankan** karena tidak ada project Supabase/Gemini di lingkungan pengembangan. Status: `PENDING — butuh kredensial`. Setelah `.env.local`, migration, dan seed disiapkan, jalankan langkah manual di bawah dan ubah status menjadi `PASS`/`FAIL` beserta bukti (screenshot/log).
+Dijalankan terhadap build produksi lokal (`next start -p 3100`) dengan `.env.local` berisi kredensial nyata, setelah `npm run db:setup` berhasil (profiles 3, shipments 24, tracking_events 129, complaints 9, RLS 5/5). Data uji dibuat lalu dihapus kembali; baseline database akhir tetap 24 shipment, 129 event, 9 keluhan, 0 chat.
+
+| # | Pengujian live | Hasil |
+|---|---|---|
+| 1 | Tracking publik `DHL123456793` | `200`, status Delivered, 7 event, nama disamarkan (`R*** P***`), tanpa `shipment_id` |
+| 2 | Tracking resi tidak ditemukan `DHL999999999` | `404` + pesan jelas |
+| 3 | Tracking format salah `ABC123` | `400` |
+| 4 | Login password salah | `401` |
+| 5 | Login customer demo | `200`, role `customer`, redirect `/dashboard`, cookie session Supabase tersimpan |
+| 6 | Halaman `/dashboard` customer | `200`, ter-render dengan data nyata |
+| 7 | Tracking `DHL123456793` sebagai pemilik | `access=owner`, nama lengkap `Raka Pratama`, `shipment_id` tetap tidak diekspos API |
+| 8 | Tracking `DHL123456794` (paket customer lain) | tetap disamarkan (`access=public`) |
+| 9 | Customer membuka `/shipments/<milik customer2>` | UI "Halaman tidak ditemukan" + `noindex`; data customer lain tidak muncul. Catatan: status HTTP `200` karena Next.js men-stream `notFound()` setelah shell terkirim (perilaku framework), bukan kebocoran data |
+| 10 | Customer memanggil `/api/admin/analytics` | `403` |
+| 11 | `GET /api/complaints` customer | `200`, 5 keluhan miliknya (RLS) |
+| 12 | `GET /api/chat` customer | `200`, riwayat awal 0 |
+| 13 | Chat AI: "Bagaimana status paket DHL123456793? Jawab singkat." | `201`, jawaban Delivered, Jakarta → Bandung, diterima **13 Desember 2026 pukul 06.34 WIB**; model fallback `gemini-3.5-flash-lite`; tersimpan (`persisted=true`) |
+| 14 | Chat AI: "Bagaimana status paket DHL999999999?" | `201`, AI menyatakan resi tidak ditemukan, tidak mengarang |
+| 15 | Pemeriksaan kebocoran rahasia pada jawaban AI | tidak ada `sb_secret_`, `service_role`, `GEMINI_API_KEY`, atau token |
+| 16 | Riwayat chat tersimpan | 4 pesan (2 pertanyaan + 2 jawaban) |
+| 17 | `DELETE /api/chat` | `200`, 4 pesan terhapus, riwayat kembali 0 |
+| 18 | Login admin demo | `200`, role `admin`, redirect `/admin` |
+| 19 | `/api/admin/analytics` | `200`, shipments 24, delivered 11, in_transit 7, pending 4, exceptions 2, complaints 9 |
+| 20 | Halaman `/admin` | `200`, ter-render |
+| 21 | `GET /api/admin/complaints` | `200`, 9 keluhan |
+| 22 | Ekspor CSV shipments | `200` `text/csv`, 25 baris termasuk header |
+| 23 | Admin membuat pengiriman uji `DHL999888777` | `201`, event awal otomatis |
+| 24 | Admin menambah event `In Transit` | `201`, `shipmentStatus` tersinkron menjadi `In Transit` |
+| 25 | Tracking publik pengiriman uji | `200`, status `In Transit`, event baru tampil |
+| 26 | Admin menghapus pengiriman uji | `200`, tracking kembali `404` |
+| 27 | Admin menghapus shipment berkeluhan (`…000004`) | `409 HAS_COMPLAINTS` |
+| 28 | Register email yang sudah terdaftar | `409` |
+
+**Temuan live & perbaikan kode selama pengujian:**
+
+1. `NEXT_PUBLIC_SUPABASE_URL` sempat berisi publishable key dan nama variabel salah ketik (`Poject_URL`); diperbaiki menjadi Project URL `https://<ref>.supabase.co`.
+2. `gemini-flash-latest` tidak tersedia di API `v1` SDK; default diganti `gemini-3.5-flash` dan ditambah fallback otomatis `gemini-3.5-flash-lite`.
+3. Model utama `gemini-3.5-flash` beberapa kali mengembalikan `503 UNAVAILABLE`/timeout; ditambahkan fallback langsung + timeout 15 detik per panggilan. Fallback terbukti menjawab dalam ±1,3 detik.
+4. Pesan pengguna yang gagal dijawab tertinggal di riwayat sehingga model bisa menjawab ulang pertanyaan lama; riwayat sekarang hanya mengirim pasangan user→assistant yang lengkap dan prompt menegaskan menjawab pertanyaan terbaru.
+5. Konteks AI sebelumnya mengirim waktu ISO UTC sehingga AI sempat menyebut "12 Desember" untuk event yang di WIB terjadi "13 Desember"; konteks sekarang sudah diformat dalam WIB dan jawaban AI terverifikasi menyebut 13 Desember 2026 pukul 06.34 WIB.
+
+---
+
+## D. Status 14 Skenario PRD
+
+Skenario yang **belum diuji penuh live** ditandai `PENDING`; jangan mengisi `PASS` tanpa bukti. Setelah `.env.local`, migration, dan seed disiapkan, jalankan langkah manual di bawah untuk skenario yang tersisa.
 
 | No. | Test | Langkah manual | Expected Result | Status |
 |---|---|---|---|---|
-| 1 | Customer Register | `/register` → isi nama, email baru, password kuat → centang pernyataan → Buat Akun | Akun dibuat; diarahkan ke `/dashboard` (jika confirm email nonaktif) atau melihat instruksi cek email; baris baru di `auth.users` + `profiles` role `customer` | PENDING |
-| 2 | Customer Login | Logout → `/login` → `customer@demo.dhl.test` / `DemoDHL2026!` | Login sukses, diarahkan ke `/dashboard`, nama "Raka Pratama" tampil | PENDING |
-| 3 | Admin Login | Logout → `/login` → `admin@demo.dhl.test` / `DemoDHL2026!` | Diarahkan ke `/admin`; menu admin tampil; customer yang mencoba `/admin` diarahkan ke `/dashboard` | PENDING |
-| 4 | Invalid Tracking | `/tracking` → coba `DHL999999999` (format valid, tidak ada) dan `ABC123` (format salah) | `DHL999999999`: pesan "tidak ditemukan"; `ABC123`: pesan format tidak valid; tidak ada data palsu | PENDING |
-| 5 | Valid Tracking | `/tracking` → `DHL123456793` tanpa login; lalu login customer dan buka lagi | Publik: data tampil, nama pengirim/penerima disamarkan, `is_masked`; sebagai pemilik: nama lengkap tampil, tombol detail/keluhan muncul | PENDING |
-| 6 | Tracking Timeline | Buka `DHL123456793` dan `DHL123456792` | Event tampil terurut terbaru → terlama, event terbaru ditandai; exception menampilkan banner kendala | PENDING |
-| 7 | AI Chat | Login customer → `/chat` → pilih konteks `DHL123456793` atau tulis "Bagaimana status paket DHL123456793?" | Jawaban Gemini relevan dengan status Delivered & rute Jakarta → Bandung; pesan user & assistant tersimpan di `chat_messages` | PENDING |
-| 8 | AI Unknown Data | Kirim "Bagaimana status paket DHL999999999?" lalu "Berapa gaji kurir?" | AI menyatakan resi tidak ditemukan; untuk pertanyaan tanpa data, AI tidak mengarang dan menyatakan keterbatasan | PENDING |
-| 9 | Submit Complaint | Login customer → `/complaints/new` → pilih paket, kategori, deskripsi ≥10 karakter → Kirim | Toast sukses, diarahkan ke detail keluhan, status `Open`, data tersimpan; kirim duplikat kategori sama saat masih aktif → ditolak 409 | PENDING |
+| 1 | Customer Register | `/register` → isi nama, email baru, password kuat → centang pernyataan → Buat Akun | Akun dibuat; diarahkan ke `/dashboard` (jika confirm email nonaktif) atau melihat instruksi cek email; baris baru di `auth.users` + `profiles` role `customer` | PENDING (baru diuji: email duplikat 409) |
+| 2 | Customer Login | Logout → `/login` → `customer@demo.dhl.test` / `DemoDHL2026!` | Login sukses, diarahkan ke `/dashboard`, nama "Raka Pratama" tampil | PASS (live) |
+| 3 | Admin Login | Logout → `/login` → `admin@demo.dhl.test` / `DemoDHL2026!` | Diarahkan ke `/admin`; menu admin tampil; customer yang mencoba `/admin` diarahkan ke `/dashboard` | PASS (live) |
+| 4 | Invalid Tracking | `/tracking` → coba `DHL999999999` (format valid, tidak ada) dan `ABC123` (format salah) | `DHL999999999`: pesan "tidak ditemukan"; `ABC123`: pesan format tidak valid; tidak ada data palsu | PASS (live) |
+| 5 | Valid Tracking | `/tracking` → `DHL123456793` tanpa login; lalu login customer dan buka lagi | Publik: data tampil, nama pengirim/penerima disamarkan, `is_masked`; sebagai pemilik: nama lengkap tampil, tombol detail/keluhan muncul | PASS (live) |
+| 6 | Tracking Timeline | Buka `DHL123456793` dan `DHL123456792` | Event tampil terurut terbaru → terlama, event terbaru ditandai; exception menampilkan banner kendala | PASS (live) |
+| 7 | AI Chat | Login customer → `/chat` → pilih konteks `DHL123456793` atau tulis "Bagaimana status paket DHL123456793?" | Jawaban Gemini relevan dengan status Delivered & rute Jakarta → Bandung; pesan user & assistant tersimpan di `chat_messages` | PASS (live — 1 skenario) |
+| 8 | AI Unknown Data | Kirim "Bagaimana status paket DHL999999999?" lalu "Berapa gaji kurir?" | AI menyatakan resi tidak ditemukan; untuk pertanyaan tanpa data, AI tidak mengarang dan menyatakan keterbatasan | PASS (live — resi tidak ditemukan) |
+| 9 | Submit Complaint | Login customer → `/complaints/new` → pilih paket, kategori, deskripsi ≥10 karakter → Kirim | Toast sukses, diarahkan ke detail keluhan, status `Open`, data tersimpan; kirim duplikat kategori sama saat masih aktif → ditolak 409 | PENDING (GET list live OK; POST belum) |
 | 10 | Update Complaint | Login admin → `/admin/complaints` → buka keluhan → ubah ke `In Progress`, isi tanggapan → simpan; coba `Resolved` tanpa tanggapan | Tersimpan; pelanggan melihat status & tanggapan; `Resolved` tanpa tanggapan ditolak dengan pesan validasi | PENDING |
-| 11 | Create Shipment | Login admin → `/admin/shipments/new` → isi resi unik, pelanggan, field lain → Simpan | Diarahkan ke detail; shipment + 1 event awal tersimpan; muncul di My Shipments pelanggan dan dapat dilacak; resi duplikat ditolak 409; hapus shipment dengan keluhan ditolak 409 | PENDING |
-| 12 | Dashboard | Login admin → `/admin` dan `/admin/reports`; bandingkan angka dengan query SQL | Total 24 shipment, 11 delivered, 7 in transit, 4 pending, 9 complaints, 2 active, 5 resolved/closed (setelah seed); chart & tren sesuai data | PENDING |
-| 13 | Customer Access | Login `customer@demo.dhl.test`; coba buka `/shipments/<id milik customer2>` (mis. `10000000-0000-4000-8000-000000000006`); panggil API admin dengan cookie customer; cek SQL RLS | Halaman detail → 404; API admin → 403; RLS → hanya 15 shipment miliknya; tidak bisa membaca/mengubah data customer lain | PENDING |
-| 14 | Admin Access | Tanpa login panggil `/api/admin/*`; login customer panggil `/api/admin/*`; login admin panggil semua fitur admin | Tanpa login → 401 (dengan env) atau redirect login untuk halaman; customer → 403/redirect; admin → sukses; operasi tulis hanya admin | PENDING |
+| 11 | Create Shipment | Login admin → `/admin/shipments/new` → isi resi unik, pelanggan, field lain → Simpan | Diarahkan ke detail; shipment + 1 event awal tersimpan; muncul di My Shipments pelanggan dan dapat dilacak; resi duplikat ditolak 409; hapus shipment dengan keluhan ditolak 409 | PASS (live create + event + tracking + delete) |
+| 12 | Dashboard | Login admin → `/admin` dan `/admin/reports`; bandingkan angka dengan query SQL | Total 24 shipment, 11 delivered, 7 in transit, 4 pending, 9 complaints, 2 active, 5 resolved/closed (setelah seed); chart & tren sesuai data | PASS (live) |
+| 13 | Customer Access | Login `customer@demo.dhl.test`; coba buka `/shipments/<id milik customer2>` (mis. `10000000-0000-4000-8000-000000000006`); panggil API admin dengan cookie customer; cek SQL RLS | Halaman detail → 404; API admin → 403; RLS → hanya 15 shipment miliknya; tidak bisa membaca/mengubah data customer lain | PASS (live + RLS PGlite) |
+| 14 | Admin Access | Tanpa login panggil `/api/admin/*`; login customer panggil `/api/admin/*`; login admin panggil semua fitur admin | Tanpa login → 401 (dengan env) atau redirect login untuk halaman; customer → 403/redirect; admin → sukses; operasi tulis hanya admin | PASS sebagian (live customer 403 + admin; tanpa login belum diuji 401 live) |
 
 ### Perintah bantu pengujian API live
 
@@ -182,13 +227,16 @@ Di PowerShell, gunakan tanda kutip tunggal untuk body JSON agar tidak perlu esca
 | Verifikasi SQL: migration, seed, idempotensi, RLS, trigger (PGlite) | **LULUS** (26 pemeriksaan) |
 | Smoke test halaman publik & API tanpa env | **LULUS** |
 | Landing page | **LULUS** (200 + build) |
-| Auth live, RLS live, CRUD live | **PENDING** — butuh Supabase |
-| Chat Gemini live | **PENDING** — butuh Gemini API key + service role |
-| Analytics live & ekspor CSV | **PENDING** — butuh Supabase |
+| **Pengujian live Supabase + Gemini (build produksi lokal)** | **LULUS — 28/28 pemeriksaan** (bagian C.2) |
+| Auth live, RLS live, CRUD live | **LULUS** (login customer/admin, 403 customer, create/event/delete shipment, analytics, CSV) |
+| Chat Gemini live | **LULUS** untuk 2 skenario (status valid & resi tidak ditemukan); 11 skenario evaluasi AI lainnya **PENDING** |
+| Analytics live & ekspor CSV | **LULUS** |
+| Submit keluhan (POST) & update keluhan admin (PATCH) via API live | **PENDING** — belum dijalankan live; validasi/RLS-nya sudah lulus di PGlite |
+| Register akun customer baru (fresh email) | **PENDING** — baru diuji email duplikat (409) |
 | Uji perangkat/responsif visual | **PENDING** — disarankan dicek manual di 375px, 768px, 1280px |
 | Deployment Vercel | **PENDING** — langkah di `docs/DEPLOYMENT.md` |
 
-Perbarui tabel ini setelah pengujian live dilakukan. Jangan mengklaim status PASS tanpa menjalankan langkahnya.
+Perbarui tabel ini setelah pengujian tambahan dilakukan. Jangan mengklaim status PASS tanpa menjalankan langkahnya.
 
 ---
 

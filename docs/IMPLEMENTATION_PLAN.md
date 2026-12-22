@@ -44,6 +44,7 @@ Dokumen ini mencatat rencana, urutan pengerjaan, hasil per fase, dan pekerjaan y
 | `SUPABASE_SERVICE_ROLE_KEY` | `lib/supabase/admin.ts` | Server-only, bypass RLS |
 | `GEMINI_API_KEY` | `lib/env.ts` → `lib/gemini.ts` | Server-only |
 | `GEMINI_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash` |
+| `GEMINI_FALLBACK_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash-lite` saat model utama sibuk |
 
 ### Kebutuhan akun layanan eksternal
 - Project Supabase (URL, anon key, service role key) + menjalankan migration & seed.
@@ -63,7 +64,7 @@ Dokumen ini mencatat rencana, urutan pengerjaan, hasil per fase, dan pekerjaan y
 | 5 | Complaint management | High | **Selesai (kode) — perlu uji live** — form keluhan, daftar & detail customer, filter status, admin list/filter, update status & tanggapan, aturan tanggapan wajib. |
 | 6 | Gemini AI chatbot | Critical | **Selesai (kode) — perlu uji live** — `lib/gemini.ts`, `lib/chat-context.ts`, `/api/chat` (GET/POST/DELETE), halaman chat, konteks paket, saran pertanyaan, riwayat, rate limit, error jelas. Evaluasi 12 skenario belum dijalankan. |
 | 7 | Dashboard & analytics | High | **Selesai (kode + build) — perlu uji live** — KPI dari database, chart status/keluhan/tren, laporan, ekspor CSV. |
-| 8 | Testing, bug fix, deployment | Critical | **Sebagian** — typecheck, lint, 20 unit test, build, smoke test HTTP tanpa env selesai. Uji live Supabase/Gemini, perbaikan bug live, push GitHub, dan deploy Vercel belum dilakukan. |
+| 8 | Testing, bug fix, deployment | Critical | **Sebagian besar selesai** — typecheck, lint, 20 unit test, 26 uji SQL, build, 28 pengujian live Supabase+Gemini, perbaikan bug live, dan push GitHub selesai. Sisa: 11 skenario AI, POST/PATCH keluhan live, register email baru, uji browser, deploy Vercel. |
 
 ---
 
@@ -124,17 +125,19 @@ Sudah:
 - `npm run typecheck` lulus.
 - `npm run lint` lulus.
 - `npm test`: 20/20 lulus.
-- `npm run test:sql`: 26/26 pemeriksaan SQL lulus di PGlite (migration, seed, idempotensi, RLS, trigger, relasi). Skema `auth`/`pgcrypto` distub; bukan pengganti uji Supabase live.
+- `npm run test:sql`: 26/26 pemeriksaan SQL lulus di PGlite (migration, seed, idempotensi, RLS, trigger, relasi).
 - `npm run build` sukses; route customer/admin dinamis.
 - Smoke test HTTP produksi lokal tanpa env: halaman publik 200; halaman protected redirect ke login konfigurasi; API 503 JSON (format resi salah → 400; halaman tidak ada → 404).
-- Bug yang ditemukan & diperbaiki: lihat `docs/DEVELOPMENT_LOG.md`.
+- **Live Supabase + Gemini (22 Des 2026):** `npm run db:setup` berhasil (profiles 3, shipments 24, events 129, complaints 9, RLS 5/5); **28/28 pengujian live lulus** pada build produksi lokal (auth customer/admin, tracking publik & owner, otorisasi 403/404 tanpa kebocoran data, dashboard, analytics, CSV, create/event/delete shipment, proteksi 409, chat Gemini status valid + resi tidak ditemukan, riwayat chat simpan/hapus).
+- Repositori GitHub: https://github.com/Xandro0212/DHL-SMARTTRACK-AI (branch `main`).
+- Bug live yang ditemukan & diperbaiki: URL Supabase, model Gemini tidak tersedia di v1, fallback model + timeout, riwayat chat dengan pesan gagal, konteks waktu UTC → WIB. Lihat `docs/DEVELOPMENT_LOG.md`.
 
 Belum:
-- Uji live Supabase (auth, RLS, CRUD, keluhan, analytics, ekspor).
-- Uji live Gemini (12 skenario di `docs/AI_EVALUATION.md`).
-- Uji semua 14 skenario di `docs/TESTING.md` dengan kredensial.
+- 11 dari 13 skenario evaluasi AI di `docs/AI_EVALUATION.md` belum dijalankan live (baru AI-01 & AI-06).
+- Submit keluhan (POST `/api/complaints`) dan update keluhan admin (PATCH `/api/admin/complaints/[id]`) belum diuji live (RLS/validasi sudah lulus di PGlite).
+- Registrasi akun dengan email baru belum diuji live (email duplikat sudah → 409).
 - Uji browser lintas perangkat / screenshot.
-- Push ke GitHub & deploy Vercel (`docs/DEPLOYMENT.md`).
+- Deploy Vercel (`docs/DEPLOYMENT.md`).
 
 ---
 

@@ -112,6 +112,9 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 | 17 | Constraint `chat_messages.message` maks. 4000 karakter berisiko menolak jawaban AI yang panjang | Jawaban AI bisa gagal tersimpan | Constraint dinaikkan ke 8000, jawaban dipotong maks. 8000 sebelum disimpan; `maxOutputTokens` dinaikkan ke 2048 untuk ruang proses model |
 | 18 | Pola error Gemini `/404\|not found\|model/i` terlalu luas | Error gangguan umum bisa salah dilaporkan sebagai "model tidak tersedia" | Pola dipersempit ke `404`, `not found`, `not supported for generatecontent` |
 | 19 | Model default `gemini-flash-latest` tidak tersedia di API `v1` yang dipakai SDK (`404 NOT_FOUND`), hanya ada di `v1beta` | Chat live gagal meski API key valid | Default diganti ke `gemini-3.5-flash` (terverifikasi `generateContent` berhasil); `gemini-2.5-flash` juga sudah tidak tersedia untuk pengguna baru |
+| 20 | Model utama `gemini-3.5-flash` dapat mengembalikan `503 UNAVAILABLE` atau menggantung; retry ke model yang sama tidak membantu | Chat gagal atau menggantung | Setiap panggilan dibatasi `AbortSignal.timeout(15_000)`; bila model utama gagal, langsung fallback ke `gemini-3.5-flash-lite` (`GEMINI_FALLBACK_MODEL`). Live: 4 panggilan chat sukses via fallback (±1,3 detik) |
+| 21 | Pesan pengguna yang gagal dijawab tertinggal di riwayat; model dapat menjawab ulang pertanyaan lama | Jawaban AI tidak sesuai pertanyaan terbaru | `fetchChatHistory` hanya mengirim pasangan user→assistant lengkap; prompt menegaskan "Jawab HANYA pertanyaan terakhir" |
+| 22 | Konteks AI mengirim timestamp ISO UTC; AI menyebut "12 Desember" untuk event yang di WIB terjadi 13 Desember | Tanggal di jawaban AI meleset satu hari | Semua waktu di konteks diformat ke WIB + catatan eksplisit; live terverifikasi AI menyebut 13 Desember 2026 pukul 06.34 WIB |
 
 ---
 
@@ -148,7 +151,11 @@ Pengguna mengisi `.env.local` dan meminta verifikasi. Pemeriksaan awal tanpa mem
 - `GEMINI_API_KEY`: format key auth baru (bukan awalan `AIza`), tetapi berhasil diautentikasi oleh Gemini API (daftar model `200`).
 - Uji `generateContent`: `gemini-flash-latest` → `404` (tidak ada di API `v1`); `gemini-3.5-flash` → berhasil (`OK`); `gemini-3.8-flash` → berhasil (`OK`); `gemini-2.5-flash` → `404` (tidak tersedia untuk pengguna baru).
 - Tindakan: default model diubah ke `gemini-3.5-flash` di `lib/constants.ts`, `.env.example`, dan dokumentasi. Verifikasi live Supabase & aplikasi end-to-end tetap menunggu perbaikan URL Supabase.
-- Pengguna melaporkan SQL terlalu panjang untuk ditempel di SQL Editor. Ditambahkan `scripts/setup-supabase.mjs` + perintah `npm run db:setup` (dependency `pg`) untuk menjalankan migration + seed langsung via `DATABASE_URL` (Session pooler), lengkap dengan verifikasi jumlah baris & RLS. Tanpa `DATABASE_URL`, script memberi petunjuk dan keluar dengan kode 1 (sudah diuji). Eksekusi terhadap Supabase nyata menunggu `DATABASE_URL` dari pengguna.
+- Pengguna melaporkan SQL terlalu panjang untuk ditempel di SQL Editor. Ditambahkan `scripts/setup-supabase.mjs` + perintah `npm run db:setup` (dependency `pg`) untuk menjalankan migration + seed langsung via `DATABASE_URL` (Session pooler), lengkap dengan verifikasi jumlah baris & RLS. Tanpa `DATABASE_URL`, script memberi petunjuk dan keluar dengan kode 1 (sudah diuji).
+- Pengguna mengisi `.env.local`; ditemukan `Poject_URL` (salah ketik) berisi URL dashboard. Diperbaiki lokal menjadi `NEXT_PUBLIC_SUPABASE_URL=https://vqsghoqburxahahrupae.supabase.co`.
+- `npm run db:setup` dijalankan live: berhasil, profiles 3, shipments 24, tracking_events 129, complaints 9, RLS 5/5.
+- Build ulang + server produksi lokal (`next start -p 3100`) diuji dengan 28 pemeriksaan live: **28/28 LULUS** (tracking publik/owner, login customer/admin, dashboard, otorisasi 403/404 tanpa kebocoran, analytics, CSV, create/event/delete shipment, proteksi 409, chat Gemini 2 skenario, riwayat chat simpan/hapus). Bug live #20–#22 ditemukan dan diperbaiki selama proses ini.
+- Baseline database setelah pengujian dibersihkan kembali: shipments 24, tracking_events 129, complaints 9, chat_messages 0. Detail hasil ada di `docs/TESTING.md` bagian C.2.
 
 ## 8. Referensi Dokumen
 

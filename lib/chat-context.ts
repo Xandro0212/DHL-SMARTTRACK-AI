@@ -6,6 +6,7 @@ import {
   type ShipmentStatus,
 } from "@/lib/constants";
 import type { AiHistoryTurn } from "@/lib/gemini";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import type { SessionUser } from "@/types";
 
 const SHIPMENT_CONTEXT_SELECT =
@@ -114,10 +115,29 @@ async function fetchChatHistory(
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as { sender: "user" | "assistant"; message: string }[];
-  return rows.reverse().map((row) => ({
+  const turns: AiHistoryTurn[] = rows.reverse().map((row) => ({
     role: row.sender === "assistant" ? "model" : "user",
     text: row.message,
   }));
+
+  // Kirim hanya pasangan user→model yang lengkap dan berurutan.
+  // Pesan pengguna yang gagal dijawab (mis. Gemini gangguan) tidak boleh
+  // tertinggal di akhir riwayat karena dapat membuat model menjawab ulang
+  // pertanyaan lama alih-alih pertanyaan terbaru.
+  const cleaned: AiHistoryTurn[] = [];
+  for (const turn of turns) {
+    const previous = cleaned[cleaned.length - 1];
+    if (turn.role === "user") {
+      if (previous?.role === "user") cleaned.pop();
+      cleaned.push(turn);
+    } else if (previous?.role === "user") {
+      cleaned.push(turn);
+    }
+  }
+  while (cleaned.length > 0 && cleaned[cleaned.length - 1].role === "user") {
+    cleaned.pop();
+  }
+  return cleaned;
 }
 
 /**
@@ -184,24 +204,28 @@ export async function buildChatContext({
       note +=
         " Nomor resi pada 'nomor_resi_tidak_ditemukan' tidak ada di database. Katakan dengan jujur bahwa nomor tersebut tidak ditemukan.";
     }
+    note +=
+      " Semua waktu pada konteks ini sudah dikonversi ke WIB (Asia/Jakarta, UTC+7). Saat menyebut tanggal atau jam, gunakan tanggal/jam WIB tersebut, bukan tanggal UTC.";
 
     const contextObject = {
-      waktu_server: new Date().toISOString(),
-      zona_waktu: "Asia/Jakarta",
+      waktu_server_wib: `${formatDateTime(new Date())} WIB`,
+      zona_waktu: "Asia/Jakarta (WIB, UTC+7)",
       paket: rows.map((row) => ({
         nomor_resi: row.tracking_number,
         status: row.status,
         asal: row.origin,
         tujuan: row.destination,
-        estimasi_tiba: row.estimated_delivery,
-        dibuat_pada: row.created_at,
-        diperbarui_pada: row.updated_at,
+        estimasi_tiba: row.estimated_delivery
+          ? `${formatDate(`${row.estimated_delivery}T00:00:00+07:00`)} (${row.estimated_delivery})`
+          : null,
+        dibuat_pada: `${formatDateTime(row.created_at)} WIB`,
+        diperbarui_pada: `${formatDateTime(row.updated_at)} WIB`,
         milik_pengguna: row.customer_id === user.id,
         event_terbaru: [...(row.tracking_events ?? [])]
           .sort((a, b) => new Date(b.event_time).getTime() - new Date(a.event_time).getTime())
           .slice(0, MAX_EVENTS_PER_SHIPMENT)
           .map((event) => ({
-            waktu: event.event_time,
+            waktu: `${formatDateTime(event.event_time)} WIB`,
             lokasi: event.location,
             status: event.status,
             deskripsi: event.description,

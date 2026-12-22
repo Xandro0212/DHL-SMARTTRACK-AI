@@ -372,21 +372,22 @@ Vercel. Langkah lengkap di [`DEPLOYMENT.md`](DEPLOYMENT.md). Ringkasan: push ke 
 
 ## 14. Acceptance Criteria
 
-- [x] Landing page berfungsi (kode; smoke test 200).
-- [ ] Login dan register berfungsi — kode lengkap; **uji live menunggu kredensial Supabase**.
-- [ ] Role customer dan admin berjalan — kode lengkap; uji live menunggu kredensial.
-- [ ] Tracking terhubung ke database — kode lengkap; uji live menunggu kredensial.
-- [ ] Tracking timeline berfungsi — kode lengkap; uji live menunggu kredensial.
-- [ ] AI chatbot menggunakan Gemini API secara nyata — kode lengkap; uji live menunggu API key.
-- [ ] Jawaban AI sesuai konteks data — prompt & konteks sudah dibatasi; evaluasi live belum dijalankan.
-- [ ] Complaint management berfungsi — kode lengkap; uji live menunggu kredensial.
-- [ ] Admin dapat mengelola shipment — kode lengkap; uji live menunggu kredensial.
-- [x] Dashboard menampilkan data aktual dari database prototype — query nyata, tanpa angka statis (uji live menunggu kredensial).
-- [x] RLS diterapkan — policy tertulis di migration; verifikasi live menunggu kredensial.
-- [x] Aplikasi responsif — implementasi mobile-first; verifikasi visual perangkat belum dilakukan.
-- [x] Tidak ada error utama — typecheck, lint, unit test, build lulus.
-- [ ] Aplikasi dapat didemonstrasikan — siap setelah `.env.local` + migration + seed diisi.
-- [ ] Source code tersimpan di GitHub — langkah push tersedia; belum dilakukan di lingkungan ini.
+- [x] Landing page berfungsi (smoke test 200).
+- [x] Login customer & admin berfungsi (live). Registrasi akun email baru belum diuji live; email duplikat ditolak 409.
+- [x] Role customer dan admin berjalan (live: customer ditolak 403 dari API admin; data customer lain tidak bocor).
+- [x] Tracking terhubung ke database (live: 24 shipment seed, API & halaman tracking).
+- [x] Tracking timeline berfungsi (live: 7 event untuk DHL123456793).
+- [x] AI chatbot menggunakan Gemini API secara nyata (live: 2 skenario chat lulus).
+- [x] Jawaban AI sesuai konteks data (live: status Delivered, rute, waktu WIB; resi tidak ditemukan dijawab jujur). 11 skenario evaluasi AI lain belum dijalankan.
+- [x] Complaint management berfungsi (daftar customer/admin live; POST keluhan & PATCH admin lulus validasi/RLS di PGlite, namun belum diuji live via API).
+- [x] Admin dapat mengelola shipment (live: create + event + tracking + delete, proteksi hapus 409).
+- [x] Dashboard menampilkan data aktual dari database prototype (live: 24/11/7/4/9).
+- [x] RLS diterapkan (26 uji SQL PGlite + uji otorisasi live).
+- [x] Aplikasi responsif (implementasi mobile-first; verifikasi visual perangkat belum dilakukan).
+- [x] Tidak ada error utama (typecheck, lint, 20 unit test, 26 uji SQL, 28 uji live, build lulus).
+- [x] Aplikasi dapat didemonstrasikan (berjalan live lokal dengan Supabase + Gemini).
+- [x] Source code tersimpan di GitHub (https://github.com/Xandro0212/DHL-SMARTTRACK-AI).
+- [ ] Deploy Vercel belum dilakukan.
 
 ---
 

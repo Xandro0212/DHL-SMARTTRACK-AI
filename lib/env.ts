@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { DEFAULT_GEMINI_MODEL } from "@/lib/constants";
+import { DEFAULT_GEMINI_FALLBACK_MODEL, DEFAULT_GEMINI_MODEL } from "@/lib/constants";
 
 const serviceRoleSchema = z.string().min(20, "SUPABASE_SERVICE_ROLE_KEY tidak valid.");
 const geminiKeySchema = z.string().min(10, "GEMINI_API_KEY tidak valid.");
@@ -14,6 +14,7 @@ export function getServiceRoleKey(): string | null {
 export interface GeminiConfig {
   apiKey: string;
   model: string;
+  fallbackModel: string;
 }
 
 /** Konfigurasi Gemini hanya untuk kode server (API route). */
@@ -21,7 +22,8 @@ export function getGeminiConfig(): GeminiConfig | null {
   const key = geminiKeySchema.safeParse(process.env.GEMINI_API_KEY?.trim());
   if (!key.success) return null;
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  return { apiKey: key.data, model };
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_GEMINI_FALLBACK_MODEL;
+  return { apiKey: key.data, model, fallbackModel };
 }
 
 export function isGeminiConfigured(): boolean {
