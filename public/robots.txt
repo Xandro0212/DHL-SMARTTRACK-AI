@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /tracking
+Allow: /login
+Allow: /register
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /shipments
+Disallow: /chat
+Disallow: /complaints
+Disallow: /profile
+Disallow: /api/

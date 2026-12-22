@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-brand-yellow: #ffcc00;
+  --color-brand-yellow-soft: #fff8db;
+  --color-brand-red: #d40511;
+  --color-brand-red-dark: #a9040e;
+  --color-ink: #171717;
+  --color-ink-soft: #262626;
+  --color-canvas: #f7f7f7;
+  --color-line: #e7e5e4;
+  --color-muted: #6b7280;
+
+  --shadow-card: 0 1px 2px rgba(23, 23, 23, 0.04), 0 10px 30px -18px rgba(23, 23, 23, 0.18);
+  --shadow-float: 0 28px 70px -28px rgba(23, 23, 23, 0.4);
+  --shadow-soft: 0 1px 2px rgba(23, 23, 23, 0.05);
+
+  --animate-enter: enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-enter-up: enter-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-toast: toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-typing: typing 1.2s ease-in-out infinite;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-yellow);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline-color: color-mix(in srgb, var(--color-brand-red) 55%, transparent);
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Strip aksen merah-kuning khas identitas visual DHL (bukan logo resmi). */
+  .dhl-ribbon {
+    background: linear-gradient(
+      90deg,
+      var(--color-brand-red) 0%,
+      var(--color-brand-red) 34%,
+      var(--color-brand-yellow) 34%,
+      var(--color-brand-yellow) 100%
+    );
+  }
+
+  .bg-dot-grid {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .bg-dot-grid-dark {
+    background-image: radial-gradient(rgba(23, 23, 23, 0.08) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .text-gradient-yellow {
+    background: linear-gradient(100deg, #ffcc00 10%, #ffe066 55%, #ffcc00 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(23, 23, 23, 0.2) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(23, 23, 23, 0.18);
+  }
+
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
