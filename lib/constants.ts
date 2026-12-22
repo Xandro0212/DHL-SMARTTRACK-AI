@@ -76,4 +76,4 @@ export const DEMO_TRACKING_NUMBERS = [
   "DHL123456801",
 ] as const;
 
-export const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";

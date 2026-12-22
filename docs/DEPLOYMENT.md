@@ -29,7 +29,7 @@ Anda dapat memakai project Supabase yang sama dengan development (cukup untuk pr
 
 1. Buat API key di Google AI Studio.
 2. Pastikan model yang dipakai tersedia untuk key tersebut.
-3. Default aplikasi: `gemini-flash-latest`. Override dengan env `GEMINI_MODEL` bila perlu.
+3. Default aplikasi: `gemini-3.5-flash` (tersedia di API `v1` yang dipakai SDK). Override dengan env `GEMINI_MODEL` bila perlu.
 4. Batasi penggunaan/biaya di Google Cloud bila project dipakai publik.
 
 ## 3. GitHub
@@ -63,7 +63,7 @@ Pastikan sebelum push:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | service role key (sensitif) |
 | `GEMINI_API_KEY` | API key Gemini (sensitif) |
-| `GEMINI_MODEL` (opsional) | `gemini-flash-latest` atau model lain |
+| `GEMINI_MODEL` (opsional) | `gemini-3.5-flash` atau model lain yang tersedia |
 
 4. Klik **Deploy**.
 5. Setelah selesai, salin domain produksi, lalu perbarui **Site URL** dan **Redirect URLs** di Supabase seperti langkah 1.5.

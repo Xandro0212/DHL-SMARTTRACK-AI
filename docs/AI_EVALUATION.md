@@ -98,5 +98,5 @@ Ambang lulus prototype: rata-rata ≥ 4,0 dengan **tidak ada** pelanggaran pada 
 - System instruction: `lib/gemini.ts` (`AI_SYSTEM_INSTRUCTIONS`, aturan 1–10 PRD + aturan tambahan 11–18).
 - Penyusun konteks: `lib/chat-context.ts` — hanya field pengiriman + 10 event terbaru per paket; **tanpa** nama/email/customer_id.
 - Endpoint: `app/api/chat/route.ts` — autentikasi customer, rate limit 20/menit, pesan 1–1500 karakter, riwayat 12 pesan.
-- Model default: `gemini-flash-latest` (dapat dioverride via `GEMINI_MODEL`).
+- Model default: `gemini-3.5-flash` (dapat dioverride via `GEMINI_MODEL`). Alias `gemini-flash-latest` tidak dipakai karena tidak tersedia di API `v1` yang menjadi default SDK `@google/genai`.
 - Kegagalan Gemini: API mengembalikan 502/503 dengan pesan jelas; UI menampilkan alert dan tidak menampilkan jawaban palsu.

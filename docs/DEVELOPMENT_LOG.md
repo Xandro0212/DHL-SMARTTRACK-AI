@@ -81,7 +81,7 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 | Admin API | Session pengguna (RLS) + cek role | Tidak perlu service role untuk operasi admin; RLS tetap menjadi lapisan keamanan. |
 | Sync status | Event terbaru menentukan status; edit status shipment membuat event | Menjaga konsistensi timeline dan status. |
 | Hapus shipment | Ditolak 409 bila ada keluhan | Integritas relasi; PRD meminta validasi relasi. |
-| Model Gemini | Default `gemini-flash-latest`, override `GEMINI_MODEL` | Alias model flash yang mengikuti ketersediaan; fleksibel bila model berubah. |
+| Model Gemini | Default `gemini-3.5-flash`, override `GEMINI_MODEL` | `gemini-flash-latest` tidak tersedia di API `v1` default SDK (hanya v1beta); `gemini-3.5-flash` terverifikasi berhasil dipanggil via `generateContent`. |
 | Chart | SVG/CSS kustom | Tanpa dependency chart, bundle ringan. |
 | Timezone | Semua format & input `datetime-local` memakai Asia/Jakarta | Konsisten antara server dan client, menghindari hydration mismatch. |
 | Ekspor CSV | BOM UTF-8 + escape kutip + proteksi formula injection | Kompatibel Excel dan aman. |
@@ -111,6 +111,7 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 | 16 | `seed.sql` memiliki titik koma setelah baris VALUES terakhir insert `shipments` sebelum `ON CONFLICT` | Seed gagal dijalankan di PostgreSQL (`syntax error at or near "on"`) | Titik koma dihapus; seed lolos PGlite dan idempotensi terverifikasi |
 | 17 | Constraint `chat_messages.message` maks. 4000 karakter berisiko menolak jawaban AI yang panjang | Jawaban AI bisa gagal tersimpan | Constraint dinaikkan ke 8000, jawaban dipotong maks. 8000 sebelum disimpan; `maxOutputTokens` dinaikkan ke 2048 untuk ruang proses model |
 | 18 | Pola error Gemini `/404\|not found\|model/i` terlalu luas | Error gangguan umum bisa salah dilaporkan sebagai "model tidak tersedia" | Pola dipersempit ke `404`, `not found`, `not supported for generatecontent` |
+| 19 | Model default `gemini-flash-latest` tidak tersedia di API `v1` yang dipakai SDK (`404 NOT_FOUND`), hanya ada di `v1beta` | Chat live gagal meski API key valid | Default diganti ke `gemini-3.5-flash` (terverifikasi `generateContent` berhasil); `gemini-2.5-flash` juga sudah tidak tersedia untuk pengguna baru |
 
 ---
 
@@ -137,7 +138,18 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 
 ---
 
-## 7. Referensi Dokumen
+## 7. Verifikasi Kredensial Pengguna (22 Des 2026, setelah pengembangan awal)
+
+Pengguna mengisi `.env.local` dan meminta verifikasi. Pemeriksaan awal tanpa membocorkan nilai rahasia menemukan:
+
+- `NEXT_PUBLIC_SUPABASE_URL` berisi **publishable key** (`sb_publishable_...`), bukan URL project. Akibatnya seluruh panggilan Supabase gagal (`Failed to parse URL`). Perlu diganti dengan Project URL `https://<project-ref>.supabase.co` dari Supabase Dashboard.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: JWT legacy dengan role `anon` — format benar.
+- `SUPABASE_SERVICE_ROLE_KEY`: JWT legacy dengan role `service_role` — format benar.
+- `GEMINI_API_KEY`: format key auth baru (bukan awalan `AIza`), tetapi berhasil diautentikasi oleh Gemini API (daftar model `200`).
+- Uji `generateContent`: `gemini-flash-latest` → `404` (tidak ada di API `v1`); `gemini-3.5-flash` → berhasil (`OK`); `gemini-3.8-flash` → berhasil (`OK`); `gemini-2.5-flash` → `404` (tidak tersedia untuk pengguna baru).
+- Tindakan: default model diubah ke `gemini-3.5-flash` di `lib/constants.ts`, `.env.example`, dan dokumentasi. Verifikasi live Supabase & aplikasi end-to-end tetap menunggu perbaikan URL Supabase.
+
+## 8. Referensi Dokumen
 
 - `README.md` — ringkasan, quick start, akun demo, scripts.
 - `docs/PRD.md` — requirement.

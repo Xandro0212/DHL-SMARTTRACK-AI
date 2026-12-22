@@ -113,7 +113,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 GEMINI_API_KEY=<gemini-api-key>
 # Opsional:
-# GEMINI_MODEL=gemini-flash-latest
+# GEMINI_MODEL=gemini-3.5-flash
 ```
 
 Ambil nilai Supabase dari **Project Settings → API**. Jangan pernah commit `.env.local`.
@@ -142,7 +142,7 @@ Alternatif dengan Supabase CLI: `supabase db push` lalu jalankan isi `supabase/s
 ### 5. Siapkan Gemini API
 
 - Buat API key di Google AI Studio, isi `GEMINI_API_KEY`.
-- Model default: `gemini-flash-latest` (alias model flash yang tersedia untuk API key Anda). Jika ingin model spesifik, set `GEMINI_MODEL`, misalnya `gemini-2.5-flash` atau model lain yang tersedia di akun Anda.
+- Model default: `gemini-3.5-flash`. Jika ingin model lain, set `GEMINI_MODEL`, misalnya `gemini-3.8-flash` atau model lain yang tersedia di akun Anda. Hindari `gemini-flash-latest` (alias v1beta, tidak tersedia di API `v1` default SDK) dan `gemini-2.5-flash` (sudah tidak tersedia untuk pengguna baru).
 - Fitur chat juga membutuhkan `SUPABASE_SERVICE_ROLE_KEY` (untuk lookup resi publik & menyimpan jawaban assistant).
 
 ### 6. Jalankan aplikasi
@@ -194,7 +194,7 @@ Nomor resi mengikuti format `DHL` + 9–12 digit angka. 24 nomor dummy berurutan
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ya | Ya (by design) | Anon key untuk Supabase Auth & query dengan RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | Ya untuk tracking publik, AI, seed | **Tidak** | Lookup tracking publik (disanitasi) & simpan jawaban AI |
 | `GEMINI_API_KEY` | Ya untuk chatbot | **Tidak** | Memanggil Gemini API |
-| `GEMINI_MODEL` | Tidak | Tidak | Override model (default `gemini-flash-latest`) |
+| `GEMINI_MODEL` | Tidak | Tidak | Override model (default `gemini-3.5-flash`) |
 
 Validasi env ada di `lib/supabase/config.ts` (publik) dan `lib/env.ts` (rahasia server).
 
