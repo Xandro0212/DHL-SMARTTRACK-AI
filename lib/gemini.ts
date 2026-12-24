@@ -102,7 +102,7 @@ ${question}`,
   const ai = new GoogleGenAI({ apiKey: config.apiKey });
   // Coba model utama; bila sibuk (503/UNAVAILABLE), timeout, kuota, atau model
   // tidak tersedia, langsung fallback ke model cadangan. Setiap panggilan
-  // dibatasi 15 detik agar request tidak menggantung.
+  // dibatasi 12 detik agar request tidak menggantung.
   const candidateModels = Array.from(new Set([config.model, config.fallbackModel].filter(Boolean)));
   let lastRaw = "";
 
@@ -117,7 +117,7 @@ ${question}`,
           topP: 0.9,
           // Ruang cukup untuk proses internal model + jawaban yang tetap ringkas.
           maxOutputTokens: 2048,
-          abortSignal: AbortSignal.timeout(15_000),
+          abortSignal: AbortSignal.timeout(12_000),
         },
       });
 

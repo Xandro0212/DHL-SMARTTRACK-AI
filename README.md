@@ -113,7 +113,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 GEMINI_API_KEY=<gemini-api-key>
 # Opsional:
-# GEMINI_MODEL=gemini-3.5-flash
+# GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Ambil nilai Supabase dari **Project Settings → API**. Jangan pernah commit `.env.local`.
@@ -154,7 +154,7 @@ Alternatif dengan Supabase CLI: `supabase db push` lalu jalankan isi `supabase/s
 ### 5. Siapkan Gemini API
 
 - Buat API key di Google AI Studio, isi `GEMINI_API_KEY`.
-- Model default: `gemini-3.5-flash`, dengan fallback otomatis `gemini-3.5-flash-lite` bila model utama sedang sibuk (`503/UNAVAILABLE`). Jika ingin model lain, set `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL`, misalnya `gemini-3.8-flash`. Hindari `gemini-flash-latest` (alias v1beta, tidak tersedia di API `v1` default SDK) dan `gemini-2.5-flash` (sudah tidak tersedia untuk pengguna baru).
+- Model default: `gemini-3.5-flash-lite` (cepat & responsif), dengan fallback otomatis `gemini-3.5-flash` bila model utama sibuk (`503/UNAVAILABLE`) atau timeout 12 detik. Jika ingin model lain, set `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL`, misalnya `gemini-3.8-flash`. Hindari `gemini-flash-latest` (alias v1beta, tidak tersedia di API `v1` default SDK) dan `gemini-2.5-flash` (sudah tidak tersedia untuk pengguna baru).
 - Fitur chat juga membutuhkan `SUPABASE_SERVICE_ROLE_KEY` (untuk lookup resi publik & menyimpan jawaban assistant).
 
 ### 6. Jalankan aplikasi
@@ -208,8 +208,8 @@ Nomor resi mengikuti format `DHL` + 9–12 digit angka. 24 nomor dummy berurutan
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ya | Ya (by design) | Anon key untuk Supabase Auth & query dengan RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | Ya untuk tracking publik, AI, seed | **Tidak** | Lookup tracking publik (disanitasi) & simpan jawaban AI |
 | `GEMINI_API_KEY` | Ya untuk chatbot | **Tidak** | Memanggil Gemini API |
-| `GEMINI_MODEL` | Tidak | Tidak | Override model utama (default `gemini-3.5-flash`) |
-| `GEMINI_FALLBACK_MODEL` | Tidak | Tidak | Model cadangan saat model utama sibuk (default `gemini-3.5-flash-lite`) |
+| `GEMINI_MODEL` | Tidak | Tidak | Override model utama (default `gemini-3.5-flash-lite`) |
+| `GEMINI_FALLBACK_MODEL` | Tidak | Tidak | Model cadangan saat model utama sibuk (default `gemini-3.5-flash`) |
 | `DATABASE_URL` | Tidak (hanya `db:setup`) | **Tidak** | Connection string PostgreSQL untuk script setup database; berisi password DB |
 
 Validasi env ada di `lib/supabase/config.ts` (publik) dan `lib/env.ts` (rahasia server).
@@ -341,7 +341,7 @@ Semua endpoint admin mengembalikan `401` bila belum login, `403` bila bukan admi
 
 - `npm run db:setup` berhasil mengisi Supabase: profiles 3, shipments 24, tracking_events 129, complaints 9, RLS 5/5.
 - **28/28 pengujian live lulus** pada build produksi lokal: tracking publik & penyamaran nama, login customer/admin, dashboard customer/admin, otorisasi (customer ditolak 403 dari API admin; data customer lain tidak bocor), analytics (24/11/7/4/9), ekspor CSV, create + add event + delete shipment, proteksi hapus shipment berkeluhan (409), chat Gemini (status paket valid, resi tidak ditemukan, riwayat tersimpan & terhapus).
-- Chat live memakai fallback model `gemini-3.5-flash-lite` saat `gemini-3.5-flash` sedang `503/UNAVAILABLE`.
+- Chat live awalnya memakai fallback `gemini-3.5-flash-lite` saat `gemini-3.5-flash` sedang `503/UNAVAILABLE`; sejak 24 Des 2026 `gemini-3.5-flash-lite` dijadikan model utama agar respons cepat, dengan `gemini-3.5-flash` sebagai cadangan.
 - Detail lengkap: [`docs/TESTING.md`](docs/TESTING.md) bagian C.2.
 
 **Belum diuji live / tersisa:**

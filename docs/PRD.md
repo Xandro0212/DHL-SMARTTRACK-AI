@@ -278,7 +278,7 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 GEMINI_API_KEY=
-# opsional: GEMINI_MODEL=gemini-3.5-flash
+# opsional: GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 - Service Role Key dan Gemini API Key hanya untuk server.

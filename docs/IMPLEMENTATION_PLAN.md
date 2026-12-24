@@ -43,8 +43,8 @@ Dokumen ini mencatat rencana, urutan pengerjaan, hasil per fase, dan pekerjaan y
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client/server Supabase | Publik, dilindungi RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | `lib/supabase/admin.ts` | Server-only, bypass RLS |
 | `GEMINI_API_KEY` | `lib/env.ts` → `lib/gemini.ts` | Server-only |
-| `GEMINI_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash` |
-| `GEMINI_FALLBACK_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash-lite` saat model utama sibuk |
+| `GEMINI_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash-lite` (cepat) |
+| `GEMINI_FALLBACK_MODEL` (opsional) | `lib/env.ts` | Default `gemini-3.5-flash` saat model utama sibuk/timeout |
 
 ### Kebutuhan akun layanan eksternal
 - Project Supabase (URL, anon key, service role key) + menjalankan migration & seed.

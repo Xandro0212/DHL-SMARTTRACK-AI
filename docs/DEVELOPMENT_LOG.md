@@ -81,7 +81,7 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 | Admin API | Session pengguna (RLS) + cek role | Tidak perlu service role untuk operasi admin; RLS tetap menjadi lapisan keamanan. |
 | Sync status | Event terbaru menentukan status; edit status shipment membuat event | Menjaga konsistensi timeline dan status. |
 | Hapus shipment | Ditolak 409 bila ada keluhan | Integritas relasi; PRD meminta validasi relasi. |
-| Model Gemini | Default `gemini-3.5-flash`, override `GEMINI_MODEL` | `gemini-flash-latest` tidak tersedia di API `v1` default SDK (hanya v1beta); `gemini-3.5-flash` terverifikasi berhasil dipanggil via `generateContent`. |
+| Model Gemini | Default `gemini-3.5-flash-lite`, cadangan `gemini-3.5-flash`, override `GEMINI_MODEL`/`GEMINI_FALLBACK_MODEL` | `gemini-flash-latest` tidak tersedia di API `v1` default SDK; `gemini-3.5-flash` sering `503`/timeout ±15 detik, sedangkan `gemini-3.5-flash-lite` konsisten menjawab cepat (±1,3–3 detik). |
 | Chart | SVG/CSS kustom | Tanpa dependency chart, bundle ringan. |
 | Timezone | Semua format & input `datetime-local` memakai Asia/Jakarta | Konsisten antara server dan client, menghindari hydration mismatch. |
 | Ekspor CSV | BOM UTF-8 + escape kutip + proteksi formula injection | Kompatibel Excel dan aman. |
@@ -115,6 +115,8 @@ Detail bug ada di bagian 4. Hasil akhir ada di bagian 5.
 | 20 | Model utama `gemini-3.5-flash` dapat mengembalikan `503 UNAVAILABLE` atau menggantung; retry ke model yang sama tidak membantu | Chat gagal atau menggantung | Setiap panggilan dibatasi `AbortSignal.timeout(15_000)`; bila model utama gagal, langsung fallback ke `gemini-3.5-flash-lite` (`GEMINI_FALLBACK_MODEL`). Live: 4 panggilan chat sukses via fallback (±1,3 detik) |
 | 21 | Pesan pengguna yang gagal dijawab tertinggal di riwayat; model dapat menjawab ulang pertanyaan lama | Jawaban AI tidak sesuai pertanyaan terbaru | `fetchChatHistory` hanya mengirim pasangan user→assistant lengkap; prompt menegaskan "Jawab HANYA pertanyaan terakhir" |
 | 22 | Konteks AI mengirim timestamp ISO UTC; AI menyebut "12 Desember" untuk event yang di WIB terjadi 13 Desember | Tanggal di jawaban AI meleset satu hari | Semua waktu di konteks diformat ke WIB + catatan eksplisit; live terverifikasi AI menyebut 13 Desember 2026 pukul 06.34 WIB |
+| 23 | Pengguna merasa Gemini "belum terhubung" karena chat lama merespons (±22–24 detik): model utama `gemini-3.5-flash` timeout 12–15 detik lalu fallback | UX buruk, seolah koneksi gagal | Urutan model dibalik: `gemini-3.5-flash-lite` jadi utama (cepat), `gemini-3.5-flash` jadi cadangan, timeout 12 detik; live tes `POST /api/chat` sukses |
+| 24 | Permintaan pengguna (24 Des 2026): login demo yang mudah | — | Panel "Masuk cepat akun demo" di `/login` (Customer, Customer 2, Admin/CS) mengisi email+password otomatis; ketiga akun terverifikasi live |
 
 ---
 

@@ -114,7 +114,7 @@ Dijalankan terhadap build produksi lokal (`next start -p 3100`) dengan `.env.loc
 | 10 | Customer memanggil `/api/admin/analytics` | `403` |
 | 11 | `GET /api/complaints` customer | `200`, 5 keluhan miliknya (RLS) |
 | 12 | `GET /api/chat` customer | `200`, riwayat awal 0 |
-| 13 | Chat AI: "Bagaimana status paket DHL123456793? Jawab singkat." | `201`, jawaban Delivered, Jakarta → Bandung, diterima **13 Desember 2026 pukul 06.34 WIB**; model fallback `gemini-3.5-flash-lite`; tersimpan (`persisted=true`) |
+| 13 | Chat AI: "Bagaimana status paket DHL123456793? Jawab singkat." | `201`, jawaban Delivered, Jakarta → Bandung, diterima **13 Desember 2026 pukul 06.34 WIB**; model `gemini-3.5-flash-lite`; tersimpan (`persisted=true`) |
 | 14 | Chat AI: "Bagaimana status paket DHL999999999?" | `201`, AI menyatakan resi tidak ditemukan, tidak mengarang |
 | 15 | Pemeriksaan kebocoran rahasia pada jawaban AI | tidak ada `sb_secret_`, `service_role`, `GEMINI_API_KEY`, atau token |
 | 16 | Riwayat chat tersimpan | 4 pesan (2 pertanyaan + 2 jawaban) |
@@ -135,7 +135,7 @@ Dijalankan terhadap build produksi lokal (`next start -p 3100`) dengan `.env.loc
 
 1. `NEXT_PUBLIC_SUPABASE_URL` sempat berisi publishable key dan nama variabel salah ketik (`Poject_URL`); diperbaiki menjadi Project URL `https://<ref>.supabase.co`.
 2. `gemini-flash-latest` tidak tersedia di API `v1` SDK; default diganti `gemini-3.5-flash` dan ditambah fallback otomatis `gemini-3.5-flash-lite`.
-3. Model utama `gemini-3.5-flash` beberapa kali mengembalikan `503 UNAVAILABLE`/timeout; ditambahkan fallback langsung + timeout 15 detik per panggilan. Fallback terbukti menjawab dalam ±1,3 detik.
+3. Model utama `gemini-3.5-flash` beberapa kali mengembalikan `503 UNAVAILABLE`/timeout; ditambahkan fallback langsung + timeout per panggilan. Fallback terbukti menjawab dalam ±1,3 detik. **Pembaruan 24 Des 2026:** karena `gemini-3.5-flash` sering timeout ±15 detik dan membuat chat terasa tidak terhubung, urutan dibalik: `gemini-3.5-flash-lite` menjadi model utama (cepat) dan `gemini-3.5-flash` menjadi cadangan; timeout per panggilan 12 detik.
 4. Pesan pengguna yang gagal dijawab tertinggal di riwayat sehingga model bisa menjawab ulang pertanyaan lama; riwayat sekarang hanya mengirim pasangan user→assistant yang lengkap dan prompt menegaskan menjawab pertanyaan terbaru.
 5. Konteks AI sebelumnya mengirim waktu ISO UTC sehingga AI sempat menyebut "12 Desember" untuk event yang di WIB terjadi "13 Desember"; konteks sekarang sudah diformat dalam WIB dan jawaban AI terverifikasi menyebut 13 Desember 2026 pukul 06.34 WIB.
 
