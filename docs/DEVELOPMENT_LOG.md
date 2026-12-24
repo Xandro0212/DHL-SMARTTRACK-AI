@@ -156,6 +156,7 @@ Pengguna mengisi `.env.local` dan meminta verifikasi. Pemeriksaan awal tanpa mem
 - `npm run db:setup` dijalankan live: berhasil, profiles 3, shipments 24, tracking_events 129, complaints 9, RLS 5/5.
 - Build ulang + server produksi lokal (`next start -p 3100`) diuji dengan 28 pemeriksaan live: **28/28 LULUS** (tracking publik/owner, login customer/admin, dashboard, otorisasi 403/404 tanpa kebocoran, analytics, CSV, create/event/delete shipment, proteksi 409, chat Gemini 2 skenario, riwayat chat simpan/hapus). Bug live #20–#22 ditemukan dan diperbaiki selama proses ini.
 - Baseline database setelah pengujian dibersihkan kembali: shipments 24, tracking_events 129, complaints 9, chat_messages 0. Detail hasil ada di `docs/TESTING.md` bagian C.2.
+- Permintaan pengguna (24 Des 2026): memperjelas akun demo admin & customer. Ditambahkan panel **"Masuk cepat akun demo"** di `/login` (tiga kartu akun: Customer/Raka, Customer 2/Sinta, Admin/CS; klik untuk mengisi email+password otomatis, `aria-pressed`, status terisi). Diverifikasi live pada dev server: ketiga akun berhasil login dan dashboard masing-masing (`/dashboard`, `/admin`) ter-render.
 
 ## 8. Referensi Dokumen
 

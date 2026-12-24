@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Eye, EyeOff, Lock, Mail, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles, TriangleAlert, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -15,6 +15,36 @@ interface LoginResponse {
   redirectTo?: string;
   requiresConfirmation?: boolean;
 }
+
+const DEMO_ACCOUNTS = [
+  {
+    id: "customer",
+    label: "Customer",
+    name: "Raka Pratama",
+    email: "customer@demo.dhl.test",
+    password: "DemoDHL2026!",
+    role: "customer",
+    dashboard: "/dashboard",
+  },
+  {
+    id: "customer2",
+    label: "Customer 2",
+    name: "Sinta Maharani",
+    email: "customer2@demo.dhl.test",
+    password: "DemoDHL2026!",
+    role: "customer",
+    dashboard: "/dashboard",
+  },
+  {
+    id: "admin",
+    label: "Admin / CS",
+    name: "Admin Customer Service",
+    email: "admin@demo.dhl.test",
+    password: "DemoDHL2026!",
+    role: "admin",
+    dashboard: "/admin",
+  },
+] as const;
 
 export function LoginForm({
   configured,
@@ -33,6 +63,17 @@ export function LoginForm({
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(initialError ?? null);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedDemo, setSelectedDemo] = useState<string | null>(null);
+
+  const fillDemoAccount = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    if (!configured || submitting) return;
+    setEmail(account.email);
+    setPassword(account.password);
+    setFieldErrors({});
+    setFormError(null);
+    setShowPassword(false);
+    setSelectedDemo(account.id);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -78,6 +119,82 @@ export function LoginForm({
         Gunakan email dan password yang terdaftar untuk melanjutkan ke dashboard.
       </p>
 
+      <div className="mt-5 rounded-2xl border border-brand-yellow/70 bg-brand-yellow/10 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-ink">
+            <Sparkles className="size-4 text-brand-red" aria-hidden="true" />
+            Masuk cepat akun demo
+          </p>
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-brand-yellow/60">
+            Data dummy
+          </span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+          Klik salah satu akun untuk mengisi email &amp; password otomatis, lalu klik{" "}
+          <span className="font-semibold text-ink">Masuk</span>.
+        </p>
+
+        <div className="mt-3 space-y-2">
+          {DEMO_ACCOUNTS.map((account) => {
+            const selected = selectedDemo === account.id;
+            const isAdmin = account.role === "admin";
+            return (
+              <button
+                key={account.id}
+                type="button"
+                onClick={() => fillDemoAccount(account)}
+                disabled={!configured || submitting}
+                aria-pressed={selected}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl border bg-white p-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red/30 disabled:cursor-not-allowed disabled:opacity-55",
+                  selected
+                    ? "border-brand-red ring-2 ring-brand-red/10"
+                    : "border-line hover:border-neutral-300 hover:shadow-soft",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                    isAdmin ? "bg-ink text-brand-yellow" : "bg-brand-yellow/30 text-amber-900",
+                  )}
+                  aria-hidden="true"
+                >
+                  {isAdmin ? <ShieldCheck className="size-4" /> : <UserRound className="size-4" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-ink">
+                    {account.label} <span className="font-medium text-neutral-500">· {account.name}</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] text-neutral-500">{account.email}</span>
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wider",
+                    selected ? "text-emerald-700" : "text-brand-red",
+                  )}
+                >
+                  {selected ? (
+                    <>
+                      Terisi <Check className="size-3.5" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      Isi <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedDemo ? (
+          <p role="status" className="mt-2.5 text-xs font-medium text-emerald-700">
+            Akun demo terisi. Klik tombol <span className="font-bold">Masuk</span> di bawah untuk membuka dashboard.
+          </p>
+        ) : null}
+      </div>
+
       {!configured ? (
         <Alert variant="warning" title="Supabase belum dikonfigurasi" className="mt-6">
           Isi <code className="rounded bg-black/5 px-1 py-0.5 text-xs">NEXT_PUBLIC_SUPABASE_URL</code> dan{" "}
@@ -109,6 +226,7 @@ export function LoginForm({
               value={email}
               onChange={(event) => {
                 setEmail(event.target.value);
+                if (selectedDemo) setSelectedDemo(null);
                 if (fieldErrors.email) setFieldErrors((current) => ({ ...current, email: undefined }));
               }}
               disabled={!configured || submitting}
@@ -141,6 +259,7 @@ export function LoginForm({
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value);
+                if (selectedDemo) setSelectedDemo(null);
                 if (fieldErrors.password) setFieldErrors((current) => ({ ...current, password: undefined }));
               }}
               disabled={!configured || submitting}
@@ -183,7 +302,7 @@ export function LoginForm({
             >
               Daftar sebagai customer
             </Link>
-            . Akun admin demo disediakan melalui <code className="rounded bg-neutral-100 px-1 py-0.5 text-xs">supabase/seed.sql</code>.
+            . Akun demo di atas hanya untuk prototype akademik dengan data dummy.
           </span>
         </p>
       </div>

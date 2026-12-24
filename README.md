@@ -181,6 +181,8 @@ Dibuat oleh `supabase/seed.sql`:
 
 > Akun demo hanya untuk prototype akademik. Ganti/hapus akun demo sebelum menggunakan data nyata.
 
+Di halaman `/login` tersedia panel **"Masuk cepat akun demo"**: klik salah satu kartu akun (Customer, Customer 2, atau Admin / CS), email dan password terisi otomatis, lalu klik **Masuk**. Customer diarahkan ke `/dashboard`, Admin diarahkan ke `/admin`.
+
 Contoh nomor resi dummy:
 
 | Nomor Resi | Status | Pemilik |
